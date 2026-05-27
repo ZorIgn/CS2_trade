@@ -32,8 +32,22 @@ python -m uvicorn app.main:app --reload
 Open:
 
 ```text
+http://127.0.0.1:8000/
+```
+
+API docs:
+
+```text
 http://127.0.0.1:8000/docs
 ```
+
+The web desk includes:
+
+- 配方搜索：budget/risk/platform/liquidity filters with ranked recommendations.
+- 推荐详情：materials, outcome probabilities, output floats, T+7 prediction, EV and risk.
+- 炉子评估：manual 10-item recipe evaluation.
+- 数据同步：per-user CSQAQ API key + whitelist IP test, container sync, history sync.
+- 系统状态：local cache and predictor summary.
 
 ## CSQAQ data
 

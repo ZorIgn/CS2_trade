@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CS Trade</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">CT</div>
+          <div>
+            <div class="brand-title">CS Trade</div>
+            <div class="brand-subtitle">Trade-up Quant Desk</div>
+          </div>
+        </div>
+        <nav class="nav-tabs" aria-label="主导航">
+          <button class="nav-tab active" data-view="recommend">
+            <span class="nav-icon">⌁</span>
+            <span>配方搜索</span>
+          </button>
+          <button class="nav-tab" data-view="evaluate">
+            <span class="nav-icon">◇</span>
+            <span>炉子评估</span>
+          </button>
+          <button class="nav-tab" data-view="data">
+            <span class="nav-icon">↻</span>
+            <span>数据同步</span>
+          </button>
+          <button class="nav-tab" data-view="monitor">
+            <span class="nav-icon">⌬</span>
+            <span>系统状态</span>
+          </button>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="status-dot" id="apiStatusDot"></div>
+          <span id="apiStatusText">连接中</span>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1 id="viewTitle">配方搜索</h1>
+            <p id="viewSubtitle">按预算、风险和流动性主动筛选可炼配方。</p>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button" id="refreshSummaryBtn" title="刷新系统状态">↻</button>
+            <a class="ghost-link" href="/docs" target="_blank" rel="noreferrer">API Docs</a>
+          </div>
+        </header>
+
+        <section class="view active" id="view-recommend">
+          <div class="layout two-column">
+            <form class="panel compact-form" id="recommendForm">
+              <div class="panel-header">
+                <h2>搜索条件</h2>
+                <button type="submit" class="primary-button">运行推荐</button>
+              </div>
+              <div class="form-grid">
+                <label>
+                  <span>预算</span>
+                  <input name="budget" type="number" min="1" step="1" value="100" />
+                </label>
+                <label>
+                  <span>目标稀有度</span>
+                  <select name="target_rarity">
+                    <option value="restricted">受限</option>
+                    <option value="classified" selected>保密</option>
+                    <option value="covert">隐秘</option>
+                    <option value="extraordinary">刀/手套</option>
+                  </select>
+                </label>
+                <label>
+                  <span>风险等级</span>
+                  <select name="risk_level">
+                    <option value="conservative">保守</option>
+                    <option value="balanced" selected>均衡</option>
+                    <option value="aggressive">进攻</option>
+                  </select>
+                </label>
+                <label>
+                  <span>平台</span>
+                  <select name="platform">
+                    <option value="buff" selected>BUFF</option>
+                    <option value="yyyp">悠悠有品</option>
+                    <option value="steam">Steam</option>
+                    <option value="c5">C5</option>
+                    <option value="igxe">IGXE</option>
+                  </select>
+                </label>
+                <label>
+                  <span>最低 ROI</span>
+                  <input name="min_roi" type="number" step="0.01" value="0" />
+                </label>
+                <label>
+                  <span>最大亏损概率</span>
+                  <input name="max_loss_probability" type="number" min="0" max="1" step="0.05" value="1" />
+                </label>
+                <label>
+                  <span>最小流动性</span>
+                  <input name="min_liquidity" type="number" min="0" step="1" value="5" />
+                </label>
+                <label>
+                  <span>结果数量</span>
+                  <input name="limit" type="number" min="1" max="100" step="1" value="10" />
+                </label>
+              </div>
+              <div class="switch-row">
+                <label class="switch">
+                  <input name="allow_special" type="checkbox" />
+                  <span>允许刀/手套炼金</span>
+                </label>
+                <label class="switch">
+                  <input name="enable_float_targeting" type="checkbox" checked />
+                  <span>启用卡磨损</span>
+                </label>
+                <label class="switch">
+                  <input name="stattrak" type="checkbox" />
+                  <span>StatTrak</span>
+                </label>
+              </div>
+            </form>
+
+            <div class="panel result-panel">
+              <div class="panel-header">
+                <h2>推荐列表</h2>
+                <div class="muted" id="recommendCount">等待搜索</div>
+              </div>
+              <div class="recommend-list" id="recommendList"></div>
+            </div>
+          </div>
+
+          <div class="panel detail-panel" id="recipeDetail">
+            <div class="empty-state">选择一个推荐配方查看产物概率、T+7 预测和风险。</div>
+          </div>
+        </section>
+
+        <section class="view" id="view-evaluate">
+          <div class="layout two-column">
+            <form class="panel" id="evaluateForm">
+              <div class="panel-header">
+                <h2>自定义炉子</h2>
+                <button type="submit" class="primary-button">评估炉子</button>
+              </div>
+              <div class="form-grid">
+                <label>
+                  <span>风险等级</span>
+                  <select name="risk_level">
+                    <option value="conservative">保守</option>
+                    <option value="balanced" selected>均衡</option>
+                    <option value="aggressive">进攻</option>
+                  </select>
+                </label>
+                <label>
+                  <span>填充样例</span>
+                  <button type="button" class="secondary-button" id="fillSampleBtn">使用样例 10 件</button>
+                </label>
+              </div>
+              <div class="material-editor" id="materialEditor"></div>
+            </form>
+            <div class="panel detail-panel" id="evaluationResult">
+              <div class="empty-state">填入材料后查看静态 EV、T+7 EV 和风险。</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-data">
+          <div class="layout two-column">
+            <form class="panel" id="credentialForm">
+              <div class="panel-header">
+                <h2>CSQAQ 凭证</h2>
+                <button type="submit" class="primary-button">测试连接</button>
+              </div>
+              <div class="form-grid">
+                <label>
+                  <span>API Key</span>
+                  <input name="api_key" type="password" autocomplete="off" placeholder="仅用于本次请求" />
+                </label>
+                <label>
+                  <span>白名单 IP</span>
+                  <input name="whitelist_ip" type="text" placeholder="例如 218.205.232.176" />
+                </label>
+                <label>
+                  <span>测试饰品</span>
+                  <input name="sample_market_hash_name" type="text" value="AK-47 | Redline (Field-Tested)" />
+                </label>
+              </div>
+              <div class="action-row">
+                <button type="button" class="secondary-button" id="bindIpBtn">绑定当前 IP</button>
+              </div>
+              <pre class="response-box" id="credentialResponse">等待测试</pre>
+            </form>
+
+            <form class="panel" id="syncForm">
+              <div class="panel-header">
+                <h2>同步任务</h2>
+                <button type="submit" class="primary-button">同步箱子</button>
+              </div>
+              <div class="form-grid">
+                <label>
+                  <span>箱子 ID</span>
+                  <input name="container_id" type="number" min="1" value="1" />
+                </label>
+                <label>
+                  <span>详情数量</span>
+                  <input name="detail_limit" type="number" min="1" value="80" />
+                </label>
+                <label>
+                  <span>平台</span>
+                  <select name="platform">
+                    <option value="buff" selected>BUFF</option>
+                    <option value="yyyp">悠悠有品</option>
+                    <option value="steam">Steam</option>
+                  </select>
+                </label>
+              </div>
+              <div class="action-row">
+                <button type="button" class="secondary-button" id="syncHistoryBtn">同步历史价格</button>
+              </div>
+              <pre class="response-box" id="syncResponse">等待同步</pre>
+            </form>
+          </div>
+        </section>
+
+        <section class="view" id="view-monitor">
+          <div class="metric-grid" id="metricGrid"></div>
+          <div class="panel">
+            <div class="panel-header">
+              <h2>可用饰品目录</h2>
+              <button class="secondary-button" id="reloadCatalogBtn">刷新目录</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>饰品</th>
+                    <th>收藏品</th>
+                    <th>稀有度</th>
+                    <th>Float 范围</th>
+                  </tr>
+                </thead>
+                <tbody id="catalogTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
+

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api_schemas import (
     CSQAQCredentialTestRequest,
@@ -19,6 +22,8 @@ from app.services.bootstrap import container
 from app.services.csqaq_sync import CSQAQSyncService
 
 app = FastAPI(title="CS Trade API", version="0.1.0")
+WEB_DIR = Path(__file__).resolve().parent / "web"
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
 def _client_from_credentials(credentials: CSQAQCredentials | None = None) -> CSQAQClient:
@@ -58,12 +63,18 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/api/catalog/sample")
-def get_sample_catalog() -> dict:
+@app.get("/")
+def web_app() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/api/catalog")
+def get_catalog() -> dict:
     return {
         "skins": [
             {
                 "id": skin.id,
+                "source_good_id": skin.source_good_id,
                 "market_hash_base": skin.market_hash_base,
                 "collection": skin.collection,
                 "rarity": skin.rarity.value,
@@ -75,6 +86,11 @@ def get_sample_catalog() -> dict:
         ],
         "quotes": list(container.quotes.keys()),
     }
+
+
+@app.get("/api/catalog/sample")
+def get_sample_catalog() -> dict:
+    return get_catalog()
 
 
 @app.get("/api/storage/summary")
