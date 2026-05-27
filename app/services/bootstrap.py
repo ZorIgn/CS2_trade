@@ -14,17 +14,20 @@ class AppContainer:
         settings = get_settings()
         self.settings = settings
         self.store = SQLiteStore(settings.sqlite_db_path)
+        self.reload_market_data()
+
+    def reload_market_data(self) -> None:
         db_catalog = self.store.load_catalog()
-        db_quotes = self.store.load_latest_quotes(settings.default_platform)
+        db_quotes = self.store.load_latest_quotes(self.settings.default_platform)
         self.catalog = db_catalog if db_catalog.skins else sample_catalog()
-        self.quotes = db_quotes if db_quotes else sample_quotes(settings.default_platform)
+        self.quotes = db_quotes if db_quotes else sample_quotes(self.settings.default_platform)
         self.rules = TradeUpRulesEngine(self.catalog)
         self.predictor = self._build_predictor()
         self.evaluator = EvaluationEngine(
             rules=self.rules,
             predictor=self.predictor,
-            platform_fee_bps=settings.platform_fee_bps,
-            liquidity_discount_bps=settings.liquidity_discount_bps,
+            platform_fee_bps=self.settings.platform_fee_bps,
+            liquidity_discount_bps=self.settings.liquidity_discount_bps,
             history_provider=lambda name: self.store.load_history(
                 name, self.settings.default_platform
             ),

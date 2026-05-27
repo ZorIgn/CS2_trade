@@ -1,12 +1,21 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 import httpx
 
 
 class CSQAQClientError(RuntimeError):
-    pass
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+    @property
+    def reported_environment_ip(self) -> str | None:
+        match = re.search(r"环境IP[:：]\s*([0-9.]+)", self.message)
+        return match.group(1) if match else None
 
 
 class CSQAQClient:
@@ -63,7 +72,8 @@ class CSQAQClient:
             if response.status_code >= 400:
                 msg = payload.get("msg") if isinstance(payload, dict) else None
                 raise CSQAQClientError(
-                    f"CSQAQ HTTP {response.status_code}: {msg or response.reason_phrase}"
+                    f"CSQAQ HTTP {response.status_code}: {msg or response.reason_phrase}",
+                    status_code=response.status_code,
                 )
 
         code = payload.get("code")

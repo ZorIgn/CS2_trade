@@ -2,14 +2,55 @@ from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
 
-from app.api_schemas import EvaluationRequest, RecommendationRequest
+from app.api_schemas import (
+    CSQAQCredentialTestRequest,
+    CSQAQCredentials,
+    CSQAQSyncContainerRequest,
+    CSQAQSyncContainersRequest,
+    CSQAQSyncHistoriesRequest,
+    EvaluationRequest,
+    RecommendationRequest,
+)
 from app.domain.models import Material, RecommendationPreferences
 from app.integrations.csqaq import CSQAQClient, CSQAQClientError
 from app.integrations.csqaq_normalizer import quotes_from_csqaq_price_response
 from app.serializers import evaluation_to_dict
 from app.services.bootstrap import container
+from app.services.csqaq_sync import CSQAQSyncService
 
 app = FastAPI(title="CS Trade API", version="0.1.0")
+
+
+def _client_from_credentials(credentials: CSQAQCredentials | None = None) -> CSQAQClient:
+    token = (
+        credentials.api_key.get_secret_value()
+        if credentials is not None
+        else container.settings.csqaq_api_token
+    )
+    return CSQAQClient(
+        api_token=token,
+        base_url=container.settings.csqaq_base_url,
+    )
+
+
+def _sync_service_from_credentials(credentials: CSQAQCredentials) -> CSQAQSyncService:
+    return CSQAQSyncService(
+        container.settings,
+        api_token=credentials.api_key.get_secret_value(),
+        whitelist_ip=credentials.whitelist_ip,
+    )
+
+
+def _csqaq_error_payload(exc: CSQAQClientError, whitelist_ip: str | None = None) -> dict:
+    reported_ip = exc.reported_environment_ip
+    return {
+        "ok": False,
+        "error": exc.message,
+        "status_code": exc.status_code,
+        "expected_whitelist_ip": whitelist_ip,
+        "reported_environment_ip": reported_ip,
+        "ip_matches": bool(whitelist_ip and reported_ip and whitelist_ip == reported_ip),
+    }
 
 
 @app.get("/health")
@@ -103,10 +144,7 @@ async def csqaq_good_id(search: str, page_index: int = 1, page_size: int = 20) -
 
 @app.post("/api/csqaq/prices")
 async def csqaq_prices(market_hash_names: list[str]) -> dict:
-    client = CSQAQClient(
-        api_token=container.settings.csqaq_api_token,
-        base_url=container.settings.csqaq_base_url,
-    )
+    client = _client_from_credentials()
     try:
         data = await client.get_prices_by_market_hash_name(market_hash_names)
     except (CSQAQClientError, ValueError) as exc:
@@ -118,10 +156,7 @@ async def csqaq_prices(market_hash_names: list[str]) -> dict:
 async def csqaq_prices_normalized(
     market_hash_names: list[str], platform: str = "buff"
 ) -> dict:
-    client = CSQAQClient(
-        api_token=container.settings.csqaq_api_token,
-        base_url=container.settings.csqaq_base_url,
-    )
+    client = _client_from_credentials()
     try:
         data = await client.get_prices_by_market_hash_name(market_hash_names)
     except (CSQAQClientError, ValueError) as exc:
@@ -145,13 +180,71 @@ async def csqaq_prices_normalized(
 
 
 @app.post("/api/csqaq/bind-local-ip")
-async def csqaq_bind_local_ip() -> dict:
-    client = CSQAQClient(
-        api_token=container.settings.csqaq_api_token,
-        base_url=container.settings.csqaq_base_url,
-    )
+async def csqaq_bind_local_ip(credentials: CSQAQCredentials | None = None) -> dict:
+    client = _client_from_credentials(credentials)
     try:
         data = await client.bind_local_ip()
     except CSQAQClientError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"data": data}
+
+
+@app.post("/api/csqaq/credentials/test")
+async def csqaq_test_credentials(request: CSQAQCredentialTestRequest) -> dict:
+    client = _client_from_credentials(request.credentials)
+    try:
+        data = await client.get_prices_by_market_hash_name([request.sample_market_hash_name])
+    except CSQAQClientError as exc:
+        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "ok": True,
+        "expected_whitelist_ip": request.credentials.whitelist_ip,
+        "sample_market_hash_name": request.sample_market_hash_name,
+        "data_keys": list(data.keys()) if isinstance(data, dict) else [],
+    }
+
+
+@app.post("/api/csqaq/sync/container")
+async def csqaq_sync_container(request: CSQAQSyncContainerRequest) -> dict:
+    service = _sync_service_from_credentials(request.credentials)
+    try:
+        summary = await service.sync_container(
+            request.container_id,
+            platform=request.platform,
+            detail_limit=request.detail_limit,
+        )
+    except CSQAQClientError as exc:
+        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+    container.reload_market_data()
+    return {"ok": True, "summary": summary.__dict__}
+
+
+@app.post("/api/csqaq/sync/containers")
+async def csqaq_sync_containers(request: CSQAQSyncContainersRequest) -> dict:
+    service = _sync_service_from_credentials(request.credentials)
+    try:
+        summary = await service.sync_containers(
+            platform=request.platform,
+            container_limit=request.container_limit,
+            detail_limit=request.detail_limit,
+        )
+    except CSQAQClientError as exc:
+        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+    container.reload_market_data()
+    return {"ok": True, "summary": summary.__dict__}
+
+
+@app.post("/api/csqaq/sync/histories")
+async def csqaq_sync_histories(request: CSQAQSyncHistoriesRequest) -> dict:
+    service = _sync_service_from_credentials(request.credentials)
+    try:
+        saved = await service.sync_histories(
+            platform=request.platform,
+            limit=request.limit,
+            period=request.period,
+        )
+    except CSQAQClientError as exc:
+        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+    return {"ok": True, "history_rows": saved}

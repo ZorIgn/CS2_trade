@@ -38,6 +38,9 @@ http://127.0.0.1:8000/docs
 ## CSQAQ data
 
 Set `CSQAQ_API_TOKEN` and bind your IP in CSQAQ before calling real endpoints.
+For multi-user use, the API also accepts a per-request `api_key` and
+`whitelist_ip`, so users can submit their own CSQAQ credentials without storing
+them on the server.
 
 Important endpoints used by the client:
 
@@ -56,11 +59,35 @@ python -B scripts/sync_csqaq.py container 1 --detail-limit 80 --platform buff
 python -B scripts/sync_csqaq.py histories --limit 80 --period 90 --platform buff
 ```
 
+Or provide credentials at runtime:
+
+```bash
+python -B scripts/sync_csqaq.py --ask-api-key --whitelist-ip 218.205.232.176 container 1 --detail-limit 80 --platform buff
+```
+
 If CSQAQ reports an IP mismatch, update the account whitelist to the IP in the
 error message, or explicitly run:
 
 ```bash
 python -B scripts/sync_csqaq.py bind-ip
+```
+
+The HTTP API equivalents are:
+
+- `POST /api/csqaq/credentials/test`
+- `POST /api/csqaq/sync/container`
+- `POST /api/csqaq/sync/containers`
+- `POST /api/csqaq/sync/histories`
+
+Each endpoint accepts:
+
+```json
+{
+  "credentials": {
+    "api_key": "your_csqaq_token",
+    "whitelist_ip": "218.205.232.176"
+  }
+}
 ```
 
 Train the T+7 LightGBM quantile model after history rows exist:

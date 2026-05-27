@@ -26,9 +26,16 @@ class SyncSummary:
 
 
 class CSQAQSyncService:
-    def __init__(self, settings: Settings):
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        api_token: str | None = None,
+        whitelist_ip: str | None = None,
+    ):
         self.settings = settings
-        self.client = CSQAQClient(settings.csqaq_api_token, settings.csqaq_base_url)
+        self.whitelist_ip = whitelist_ip or settings.csqaq_whitelist_ip
+        self.client = CSQAQClient(api_token or settings.csqaq_api_token, settings.csqaq_base_url)
         self.store = SQLiteStore(settings.sqlite_db_path)
 
     async def sync_container(
@@ -144,4 +151,3 @@ async def sync_sample(settings: Settings, container_limit: int, detail_limit: in
         container_limit=container_limit,
         detail_limit=detail_limit,
     )
-

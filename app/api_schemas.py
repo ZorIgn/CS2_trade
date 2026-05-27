@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from app.domain.enums import Rarity, RiskLevel
 
 
@@ -32,3 +32,36 @@ class EvaluationRequest(BaseModel):
     materials: list[MaterialRequest]
     risk_level: RiskLevel = RiskLevel.BALANCED
 
+
+class CSQAQCredentials(BaseModel):
+    api_key: SecretStr = Field(description="CSQAQ ApiToken. Used only for this request.")
+    whitelist_ip: str | None = Field(
+        default=None,
+        description="The IP shown or configured in the user's CSQAQ whitelist.",
+    )
+
+
+class CSQAQCredentialTestRequest(BaseModel):
+    credentials: CSQAQCredentials
+    sample_market_hash_name: str = "AK-47 | Redline (Field-Tested)"
+
+
+class CSQAQSyncContainerRequest(BaseModel):
+    credentials: CSQAQCredentials
+    container_id: int
+    detail_limit: int | None = Field(default=80, ge=1)
+    platform: str = "buff"
+
+
+class CSQAQSyncContainersRequest(BaseModel):
+    credentials: CSQAQCredentials
+    container_limit: int = Field(default=5, ge=1)
+    detail_limit: int | None = Field(default=80, ge=1)
+    platform: str = "buff"
+
+
+class CSQAQSyncHistoriesRequest(BaseModel):
+    credentials: CSQAQCredentials
+    limit: int = Field(default=50, ge=1)
+    period: str = "90"
+    platform: str = "buff"
