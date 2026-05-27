@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Any
 from app.domain.enums import LOCALIZED_RARITY_MAP, Rarity, SpecialKind
-from app.domain.models import MarketQuote, SkinTemplate
+from app.domain.models import MarketQuote, PriceHistory, SkinTemplate
 
 
 PLATFORM_FIELDS = {
@@ -41,6 +41,30 @@ def quotes_from_csqaq_price_response(data: dict[str, Any], platform: str = "buff
     return quotes
 
 
+def quotes_from_good_infos(rows: list[dict[str, Any]], platform: str = "buff") -> dict[str, MarketQuote]:
+    sell_price_key, sell_num_key, buy_price_key, buy_num_key = PLATFORM_FIELDS.get(
+        platform, PLATFORM_FIELDS["buff"]
+    )
+    quotes: dict[str, MarketQuote] = {}
+    for row in rows:
+        market_hash_name = row.get("market_hash_name")
+        if not market_hash_name:
+            continue
+        sell_price = _first_number(row, sell_price_key, _snake(sell_price_key))
+        if sell_price is None:
+            continue
+        quotes[market_hash_name] = MarketQuote(
+            market_hash_name=market_hash_name,
+            platform=platform,
+            sell_price=sell_price,
+            sell_num=int(_first_number(row, sell_num_key, _snake(sell_num_key)) or 0),
+            buy_price=_first_number(row, buy_price_key, _snake(buy_price_key)),
+            buy_num=int(_first_number(row, buy_num_key, _snake(buy_num_key)) or 0),
+            turnover_7d=int(row.get("turnover_number") or 0),
+        )
+    return quotes
+
+
 def templates_from_csqaq_rows(rows: list[dict[str, Any]]) -> list[SkinTemplate]:
     grouped: dict[tuple[str, str, Rarity], list[dict[str, Any]]] = {}
     for row in rows:
@@ -68,6 +92,7 @@ def templates_from_csqaq_rows(rows: list[dict[str, Any]]) -> list[SkinTemplate]:
                 rarity=rarity,
                 min_float=min_float,
                 max_float=max_float,
+                source_good_id=sample.get("id"),
                 stattrak_eligible=True,
                 is_souvenir=base_name.startswith("Souvenir "),
                 is_contraband=row_is_contraband(sample),
@@ -75,6 +100,42 @@ def templates_from_csqaq_rows(rows: list[dict[str, Any]]) -> list[SkinTemplate]:
             )
         )
     return templates
+
+
+def market_goods_from_csqaq_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    goods: list[dict[str, Any]] = []
+    for row in rows:
+        market_hash_name = row.get("market_hash_name")
+        rarity = LOCALIZED_RARITY_MAP.get(row.get("rarity_localized_name"))
+        if not market_hash_name or rarity is None:
+            continue
+        goods.append(
+            {
+                "market_hash_name": market_hash_name,
+                "source_good_id": row.get("id"),
+                "market_hash_base": _base_market_hash_name(market_hash_name),
+                "collection": _primary_collection(row),
+                "rarity": rarity.value,
+                "wear": row.get("exterior_localized_name") or "",
+                "min_float": float(row.get("min_float") or 0.0),
+                "max_float": float(row.get("max_float") or 1.0),
+                "special_kind": _special_kind(row).value,
+            }
+        )
+    return goods
+
+
+def history_from_csqaq_chart(market_hash_name: str, data: dict[str, Any]) -> PriceHistory:
+    timestamps = [int(value) for value in data.get("timestamp") or []]
+    prices = [float(value) for value in data.get("main_data") or []]
+    volumes = [int(value or 0) for value in data.get("num_data") or []]
+    length = min(len(timestamps), len(prices))
+    return PriceHistory(
+        market_hash_name=market_hash_name,
+        timestamps=timestamps[:length],
+        prices=prices[:length],
+        volumes=volumes[:length],
+    )
 
 
 def row_is_contraband(row: dict[str, Any]) -> bool:
@@ -120,4 +181,3 @@ def _first_number(row: dict[str, Any], *keys: str) -> float | None:
 def _snake(camel: str) -> str:
     value = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", camel)
     return re.sub("([a-z0-9])([A-Z])", r"\1_\2", value).lower()
-

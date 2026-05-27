@@ -13,6 +13,7 @@ class SkinTemplate:
     rarity: Rarity
     min_float: float
     max_float: float
+    source_good_id: int | None = None
     stattrak_eligible: bool = True
     is_souvenir: bool = False
     is_contraband: bool = False
@@ -197,4 +198,3 @@ class Catalog:
             for skin in self.by_collection(collection)
             if skin.rarity == target and skin.special_kind == SpecialKind.NONE
         ]
-

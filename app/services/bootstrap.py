@@ -6,24 +6,39 @@ from app.domain.ev import EvaluationEngine
 from app.domain.prediction import BaselineT7Predictor
 from app.domain.recommender import RecommendationEngine
 from app.domain.tradeup_rules import TradeUpRulesEngine
+from app.storage.sqlite_store import SQLiteStore
 
 
 class AppContainer:
     def __init__(self):
         settings = get_settings()
         self.settings = settings
-        self.catalog = sample_catalog()
-        self.quotes = sample_quotes(settings.default_platform)
+        self.store = SQLiteStore(settings.sqlite_db_path)
+        db_catalog = self.store.load_catalog()
+        db_quotes = self.store.load_latest_quotes(settings.default_platform)
+        self.catalog = db_catalog if db_catalog.skins else sample_catalog()
+        self.quotes = db_quotes if db_quotes else sample_quotes(settings.default_platform)
         self.rules = TradeUpRulesEngine(self.catalog)
-        self.predictor = BaselineT7Predictor()
+        self.predictor = self._build_predictor()
         self.evaluator = EvaluationEngine(
             rules=self.rules,
             predictor=self.predictor,
             platform_fee_bps=settings.platform_fee_bps,
             liquidity_discount_bps=settings.liquidity_discount_bps,
+            history_provider=lambda name: self.store.load_history(
+                name, self.settings.default_platform
+            ),
         )
         self.recommender = RecommendationEngine(self.catalog, self.evaluator)
 
+    def _build_predictor(self):
+        baseline = BaselineT7Predictor()
+        try:
+            from app.ml.lightgbm_predictor import LightGBMT7Predictor
+
+            return LightGBMT7Predictor(self.settings.t7_model_path, fallback=baseline)
+        except Exception:
+            return baseline
+
 
 container = AppContainer()
-

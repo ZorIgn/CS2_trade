@@ -11,6 +11,8 @@ class Settings:
     default_platform: str = "buff"
     platform_fee_bps: int = 250
     liquidity_discount_bps: int = 80
+    sqlite_db_path: str = "app/storage/cs_trade.db"
+    t7_model_path: str = "models/t7_lightgbm.pkl"
 
 
 def get_settings() -> Settings:
@@ -23,5 +25,6 @@ def get_settings() -> Settings:
         liquidity_discount_bps=int(
             os.getenv("LIQUIDITY_DISCOUNT_BPS", Settings.liquidity_discount_bps)
         ),
+        sqlite_db_path=os.getenv("SQLITE_DB_PATH", Settings.sqlite_db_path),
+        t7_model_path=os.getenv("T7_MODEL_PATH", Settings.t7_model_path),
     )
-

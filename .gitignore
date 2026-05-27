@@ -9,4 +9,7 @@ venv/
 uvicorn.*.log
 *.log
 postgres_data/
-
+*.db
+*.sqlite
+models/
+data/cache/

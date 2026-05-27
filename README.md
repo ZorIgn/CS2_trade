@@ -48,6 +48,27 @@ Important endpoints used by the client:
 - `GET /info/good/container_detail`
 - `POST /info/get_good_id`
 
+Sync a small real container sample:
+
+```bash
+set CSQAQ_API_TOKEN=your_token
+python -B scripts/sync_csqaq.py container 1 --detail-limit 80 --platform buff
+python -B scripts/sync_csqaq.py histories --limit 80 --period 90 --platform buff
+```
+
+If CSQAQ reports an IP mismatch, update the account whitelist to the IP in the
+error message, or explicitly run:
+
+```bash
+python -B scripts/sync_csqaq.py bind-ip
+```
+
+Train the T+7 LightGBM quantile model after history rows exist:
+
+```bash
+python -B scripts/train_t7_model.py --platform buff --min-rows 80
+```
+
 ## Next implementation steps
 
 1. Persist CSQAQ template/price/chart data into PostgreSQL.
@@ -55,4 +76,3 @@ Important endpoints used by the client:
 3. Replace sample quotes with live CSQAQ quotes.
 4. Train a LightGBM quantile model for T+7 P05/P50/P95 prediction.
 5. Add frontend pages for recommendation search, recipe detail, custom evaluation, backtests, and market monitor.
-

@@ -20,11 +20,13 @@ class EvaluationEngine:
         predictor: T7Predictor,
         platform_fee_bps: int = 250,
         liquidity_discount_bps: int = 80,
+        history_provider=None,
     ):
         self.rules = rules
         self.predictor = predictor
         self.platform_fee = platform_fee_bps / 10_000
         self.base_liquidity_discount = liquidity_discount_bps / 10_000
+        self.history_provider = history_provider
 
     def evaluate(
         self,
@@ -50,7 +52,10 @@ class EvaluationEngine:
                     sell_price=0.01,
                 )
                 quote = fallback
-            prediction = self.predictor.predict(quote, histories.get(outcome.market_hash_name))
+            history = histories.get(outcome.market_hash_name)
+            if history is None and self.history_provider is not None:
+                history = self.history_provider(outcome.market_hash_name)
+            prediction = self.predictor.predict(quote, history)
             liquidity_discount = self._liquidity_discount(quote)
             net_static = quote.sell_price * (1 - self.platform_fee - liquidity_discount)
             net_t7 = prediction.p50 * (1 - self.platform_fee - liquidity_discount)
@@ -189,4 +194,3 @@ class EvaluationEngine:
             - float_penalty
             - model_penalty
         )
-

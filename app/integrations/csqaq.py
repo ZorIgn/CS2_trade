@@ -55,13 +55,24 @@ class CSQAQClient:
                 params=params,
                 json=json,
             )
-            response.raise_for_status()
-            payload = response.json()
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = {"msg": response.text}
+
+            if response.status_code >= 400:
+                msg = payload.get("msg") if isinstance(payload, dict) else None
+                raise CSQAQClientError(
+                    f"CSQAQ HTTP {response.status_code}: {msg or response.reason_phrase}"
+                )
 
         code = payload.get("code")
         if code and int(code) >= 400:
             raise CSQAQClientError(payload.get("msg", "CSQAQ request failed."))
         return payload.get("data")
+
+    async def bind_local_ip(self) -> Any:
+        return await self._request("POST", "/sys/bind_local_ip")
 
     async def get_good_id(
         self, search: str, page_index: int = 1, page_size: int = 20
@@ -118,4 +129,3 @@ class CSQAQClient:
 
     async def get_good_detail(self, good_id: int | str) -> Any:
         return await self._request("GET", "/info/good", params={"id": good_id})
-

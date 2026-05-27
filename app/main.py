@@ -36,6 +36,21 @@ def get_sample_catalog() -> dict:
     }
 
 
+@app.get("/api/storage/summary")
+def storage_summary() -> dict:
+    catalog = container.store.load_catalog()
+    quotes = container.store.load_latest_quotes(container.settings.default_platform)
+    return {
+        "db_path": container.settings.sqlite_db_path,
+        "skins": len(catalog.skins),
+        "collections": len(catalog.collections()) if catalog.skins else 0,
+        "latest_quotes": len(quotes),
+        "using_live_catalog": bool(catalog.skins),
+        "using_live_quotes": bool(quotes),
+        "predictor": type(container.predictor).__name__,
+    }
+
+
 @app.post("/api/recommendations/search")
 def search_recommendations(request: RecommendationRequest) -> dict:
     preferences = RecommendationPreferences(**request.model_dump())
@@ -127,3 +142,16 @@ async def csqaq_prices_normalized(
             for quote in quotes.values()
         ],
     }
+
+
+@app.post("/api/csqaq/bind-local-ip")
+async def csqaq_bind_local_ip() -> dict:
+    client = CSQAQClient(
+        api_token=container.settings.csqaq_api_token,
+        base_url=container.settings.csqaq_base_url,
+    )
+    try:
+        data = await client.bind_local_ip()
+    except CSQAQClientError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"data": data}
