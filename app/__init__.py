@@ -1,0 +1,2 @@
+"""CS Trade application package."""
+
