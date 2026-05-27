@@ -42,26 +42,26 @@ class CSQAQCredentials(BaseModel):
 
 
 class CSQAQCredentialTestRequest(BaseModel):
-    credentials: CSQAQCredentials
+    credentials: CSQAQCredentials | None = None
     sample_market_hash_name: str = "AK-47 | Redline (Field-Tested)"
 
 
 class CSQAQSyncContainerRequest(BaseModel):
-    credentials: CSQAQCredentials
+    credentials: CSQAQCredentials | None = None
     container_id: int
     detail_limit: int | None = Field(default=80, ge=1)
     platform: str = "buff"
 
 
 class CSQAQSyncContainersRequest(BaseModel):
-    credentials: CSQAQCredentials
+    credentials: CSQAQCredentials | None = None
     container_limit: int = Field(default=5, ge=1)
     detail_limit: int | None = Field(default=80, ge=1)
     platform: str = "buff"
 
 
 class CSQAQSyncHistoriesRequest(BaseModel):
-    credentials: CSQAQCredentials
+    credentials: CSQAQCredentials | None = None
     limit: int = Field(default=50, ge=1)
     period: str = "90"
     platform: str = "buff"

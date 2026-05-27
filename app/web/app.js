@@ -365,10 +365,13 @@ async function syncHistories() {
 
 function credentialPayload() {
   const form = new FormData($("#credentialForm"));
+  const apiKey = String(form.get("api_key") || "").trim();
+  const whitelistIp = String(form.get("whitelist_ip") || "").trim();
+  if (!apiKey) return {};
   return {
     credentials: {
-      api_key: form.get("api_key"),
-      whitelist_ip: form.get("whitelist_ip") || null,
+      api_key: apiKey,
+      whitelist_ip: whitelistIp || null,
     },
   };
 }

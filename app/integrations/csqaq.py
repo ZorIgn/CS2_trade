@@ -57,13 +57,16 @@ class CSQAQClient:
             headers["Content-Type"] = "application/json"
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.request(
-                method,
-                f"{self.base_url}{path}",
-                headers=headers,
-                params=params,
-                json=json,
-            )
+            try:
+                response = await client.request(
+                    method,
+                    f"{self.base_url}{path}",
+                    headers=headers,
+                    params=params,
+                    json=json,
+                )
+            except httpx.RequestError as exc:
+                raise CSQAQClientError(f"CSQAQ request failed: {exc}") from exc
             try:
                 payload = response.json()
             except ValueError:

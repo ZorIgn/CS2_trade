@@ -38,11 +38,11 @@ def _client_from_credentials(credentials: CSQAQCredentials | None = None) -> CSQ
     )
 
 
-def _sync_service_from_credentials(credentials: CSQAQCredentials) -> CSQAQSyncService:
+def _sync_service_from_credentials(credentials: CSQAQCredentials | None = None) -> CSQAQSyncService:
     return CSQAQSyncService(
         container.settings,
-        api_token=credentials.api_key.get_secret_value(),
-        whitelist_ip=credentials.whitelist_ip,
+        api_token=credentials.api_key.get_secret_value() if credentials else None,
+        whitelist_ip=credentials.whitelist_ip if credentials else None,
     )
 
 
@@ -52,7 +52,7 @@ def _csqaq_error_payload(exc: CSQAQClientError, whitelist_ip: str | None = None)
         "ok": False,
         "error": exc.message,
         "status_code": exc.status_code,
-        "expected_whitelist_ip": whitelist_ip,
+        "expected_whitelist_ip": whitelist_ip or container.settings.csqaq_whitelist_ip,
         "reported_environment_ip": reported_ip,
         "ip_matches": bool(whitelist_ip and reported_ip and whitelist_ip == reported_ip),
     }
@@ -211,12 +211,17 @@ async def csqaq_test_credentials(request: CSQAQCredentialTestRequest) -> dict:
     try:
         data = await client.get_prices_by_market_hash_name([request.sample_market_hash_name])
     except CSQAQClientError as exc:
-        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+        whitelist_ip = request.credentials.whitelist_ip if request.credentials else None
+        return _csqaq_error_payload(exc, whitelist_ip)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "ok": True,
-        "expected_whitelist_ip": request.credentials.whitelist_ip,
+        "expected_whitelist_ip": (
+            request.credentials.whitelist_ip
+            if request.credentials
+            else container.settings.csqaq_whitelist_ip
+        ),
         "sample_market_hash_name": request.sample_market_hash_name,
         "data_keys": list(data.keys()) if isinstance(data, dict) else [],
     }
@@ -232,7 +237,8 @@ async def csqaq_sync_container(request: CSQAQSyncContainerRequest) -> dict:
             detail_limit=request.detail_limit,
         )
     except CSQAQClientError as exc:
-        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+        whitelist_ip = request.credentials.whitelist_ip if request.credentials else None
+        return _csqaq_error_payload(exc, whitelist_ip)
     container.reload_market_data()
     return {"ok": True, "summary": summary.__dict__}
 
@@ -247,7 +253,8 @@ async def csqaq_sync_containers(request: CSQAQSyncContainersRequest) -> dict:
             detail_limit=request.detail_limit,
         )
     except CSQAQClientError as exc:
-        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+        whitelist_ip = request.credentials.whitelist_ip if request.credentials else None
+        return _csqaq_error_payload(exc, whitelist_ip)
     container.reload_market_data()
     return {"ok": True, "summary": summary.__dict__}
 
@@ -262,5 +269,6 @@ async def csqaq_sync_histories(request: CSQAQSyncHistoriesRequest) -> dict:
             period=request.period,
         )
     except CSQAQClientError as exc:
-        return _csqaq_error_payload(exc, request.credentials.whitelist_ip)
+        whitelist_ip = request.credentials.whitelist_ip if request.credentials else None
+        return _csqaq_error_payload(exc, whitelist_ip)
     return {"ok": True, "history_rows": saved}

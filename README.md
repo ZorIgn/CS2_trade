@@ -56,6 +56,13 @@ For multi-user use, the API also accepts a per-request `api_key` and
 `whitelist_ip`, so users can submit their own CSQAQ credentials without storing
 them on the server.
 
+For local single-user development, create an ignored `.env.local`:
+
+```text
+CSQAQ_API_TOKEN=your_token
+CSQAQ_WHITELIST_IP=your_bound_ip
+```
+
 Important endpoints used by the client:
 
 - `POST /goods/getPriceByMarketHashName`
