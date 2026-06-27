@@ -6,6 +6,8 @@ from app.domain.ev import EvaluationEngine
 from app.domain.prediction import BaselineT7Predictor
 from app.domain.recommender import RecommendationEngine
 from app.domain.tradeup_rules import TradeUpRulesEngine
+from app.integrations.csqaq import CSQAQClient
+from app.services.csqaq_sync import CSQAQSyncService
 from app.storage.sqlite_store import SQLiteStore
 
 
@@ -14,6 +16,15 @@ class AppContainer:
         settings = get_settings()
         self.settings = settings
         self.store = SQLiteStore(settings.sqlite_db_path)
+        self.csqaq_client = CSQAQClient(
+            api_token=settings.csqaq_api_token,
+            base_url=settings.csqaq_base_url,
+        )
+        self.csqaq_sync = CSQAQSyncService(
+            settings,
+            client=self.csqaq_client,
+            store=self.store,
+        )
         self.reload_market_data()
 
     def reload_market_data(self) -> None:
@@ -31,6 +42,7 @@ class AppContainer:
             history_provider=lambda name: self.store.load_history(
                 name, self.settings.default_platform
             ),
+            market_history_provider=lambda platform: self.store.load_market_index(platform),
         )
         self.recommender = RecommendationEngine(self.catalog, self.evaluator)
 

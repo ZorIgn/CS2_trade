@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from .enums import ContractKind, Rarity, RiskLevel, SpecialKind, Wear, wear_from_float
 
@@ -14,13 +14,18 @@ class SkinTemplate:
     min_float: float
     max_float: float
     source_good_id: int | None = None
+    localized_name: str | None = None
+    image_url: str | None = None
     stattrak_eligible: bool = True
     is_souvenir: bool = False
     is_contraband: bool = False
     special_kind: SpecialKind = SpecialKind.NONE
 
     def market_hash_name(self, wear: Wear | None = None, stattrak: bool = False) -> str:
-        prefix = "StatTrak™ " if stattrak else ""
+        if self.is_souvenir:
+            prefix = "Souvenir "
+        else:
+            prefix = "StatTrak™ " if stattrak else ""
         if wear is None:
             return f"{prefix}{self.market_hash_base}"
         return f"{prefix}{self.market_hash_base} ({wear.value})"
@@ -62,6 +67,10 @@ class Outcome:
     def market_hash_name(self) -> str:
         return self.skin.market_hash_name(self.wear, self.stattrak)
 
+    @property
+    def is_souvenir_result(self) -> bool:
+        return self.skin.is_souvenir
+
 
 @dataclass(frozen=True)
 class MarketQuote:
@@ -94,6 +103,12 @@ class PredictionInterval:
     p95: float
     confidence: float
     model_name: str = "baseline"
+    expected_return: float = 0.0
+    alpha_return: float = 0.0
+    volatility: float = 0.0
+    sharpe: float = 0.0
+    max_drawdown: float = 0.0
+    factor_score: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -116,6 +131,19 @@ class RiskReport:
     float_edge_risk: str
     model_confidence: float
     data_quality_risk: str
+    # ── 以下均带默认值 ──
+    best_result: float = 0.0
+    expected_return: float = 0.0
+    alpha_return: float = 0.0
+    volatility: float = 0.0
+    sharpe: float = 0.0
+    sortino: float = 0.0
+    max_drawdown: float = 0.0
+    profit_probability: float = 0.0
+    junk_ratio: float = 0.0
+    concentration: float = 0.0
+    conservative_ev: float = 0.0
+    optimistic_ev: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -132,6 +160,9 @@ class RecipeEvaluation:
     risk: RiskReport
     materials: list[Material]
     outcomes: list[PricedOutcome]
+    static_roi: float = 0.0
+    conservative_t7_ev: float = 0.0
+    optimistic_t7_ev: float = 0.0
     warnings: list[str] = field(default_factory=list)
 
 
@@ -143,11 +174,12 @@ class RecommendationPreferences:
     risk_level: RiskLevel = RiskLevel.BALANCED
     allow_special: bool = False
     min_liquidity: int = 5
-    min_roi: float = 0.0
+    min_roi: float = -1.0
     max_loss_probability: float = 1.0
     enable_float_targeting: bool = True
     stattrak: bool = False
     limit: int = 10
+    collection: str | None = None
 
 
 @dataclass
@@ -161,13 +193,20 @@ class Catalog:
         return sorted({skin.collection for skin in self.skins})
 
     def input_candidates(self, collection: str, rarity: Rarity) -> list[SkinTemplate]:
+        def is_special_marker(skin: SkinTemplate) -> bool:
+            name = f"{skin.localized_name or ''} {skin.market_hash_base or ''}"
+            return (
+                skin.special_kind != SpecialKind.NONE
+                or skin.market_hash_base.startswith("★")
+                or "（★）" in name
+            )
+
         return [
             skin
             for skin in self.by_collection(collection)
             if skin.rarity == rarity
-            and not skin.is_souvenir
             and not skin.is_contraband
-            and skin.special_kind == SpecialKind.NONE
+            and not is_special_marker(skin)
         ]
 
     def output_candidates(
@@ -178,15 +217,31 @@ class Catalog:
         stattrak: bool = False,
     ) -> list[SkinTemplate]:
         if kind == ContractKind.SPECIAL_COVERT:
-            outputs = [
-                skin
-                for skin in self.by_collection(collection)
-                if skin.rarity == Rarity.EXTRAORDINARY
-                and skin.special_kind in {SpecialKind.KNIFE, SpecialKind.GLOVE}
-            ]
+            def special_text(skin: SkinTemplate) -> str:
+                return f"{skin.localized_name or ''} {skin.market_hash_base or ''}"
+
+            def is_glove(skin: SkinTemplate) -> bool:
+                text = special_text(skin)
+                return skin.special_kind == SpecialKind.GLOVE or "Gloves" in text or "手套" in text
+
+            def is_knife(skin: SkinTemplate) -> bool:
+                text = special_text(skin)
+                return (
+                    skin.special_kind == SpecialKind.KNIFE
+                    or "Knife" in text
+                    or "匕首" in text
+                    or (skin.market_hash_base.startswith("★") and not is_glove(skin))
+                )
+
+            outputs = [skin for skin in self.by_collection(collection) if is_knife(skin) or is_glove(skin)]
             if stattrak:
-                outputs = [skin for skin in outputs if skin.special_kind == SpecialKind.KNIFE]
-            return outputs
+                outputs = [skin for skin in outputs if is_knife(skin)]
+            deduped: dict[str, SkinTemplate] = {}
+            for skin in outputs:
+                normal_skin = skin if not skin.is_souvenir else replace(skin, is_souvenir=False)
+                key = normal_skin.localized_name or normal_skin.market_hash_base
+                deduped.setdefault(key, normal_skin)
+            return list(deduped.values())
 
         from .enums import next_rarity
 
@@ -194,7 +249,7 @@ class Catalog:
         if target is None:
             return []
         return [
-            skin
+            skin if not skin.is_souvenir else replace(skin, is_souvenir=False)
             for skin in self.by_collection(collection)
             if skin.rarity == target and skin.special_kind == SpecialKind.NONE
         ]

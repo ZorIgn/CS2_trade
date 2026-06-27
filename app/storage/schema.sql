@@ -1,6 +1,9 @@
 CREATE TABLE IF NOT EXISTS skin_templates (
     id TEXT PRIMARY KEY,
+    source_good_id INTEGER,
     market_hash_base TEXT NOT NULL,
+    localized_name TEXT,
+    image_url TEXT,
     collection TEXT NOT NULL,
     rarity TEXT NOT NULL,
     min_float DOUBLE PRECISION NOT NULL,
@@ -31,6 +34,60 @@ CREATE TABLE IF NOT EXISTS market_quotes (
 
 CREATE INDEX IF NOT EXISTS idx_market_quotes_latest
 ON market_quotes(platform, market_hash_name, observed_at DESC);
+
+CREATE TABLE IF NOT EXISTS market_goods (
+    market_hash_name TEXT PRIMARY KEY,
+    source_good_id INTEGER,
+    market_hash_base TEXT NOT NULL,
+    localized_name TEXT,
+    image_url TEXT,
+    collection TEXT NOT NULL,
+    rarity TEXT NOT NULL,
+    wear TEXT NOT NULL,
+    min_float DOUBLE PRECISION NOT NULL,
+    max_float DOUBLE PRECISION NOT NULL,
+    special_kind TEXT NOT NULL DEFAULT 'none',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_goods_base
+ON market_goods(market_hash_base, collection, rarity);
+
+CREATE TABLE IF NOT EXISTS good_index (
+    good_id INTEGER PRIMARY KEY,
+    localized_name TEXT,
+    market_hash_name TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'csqaq',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_good_index_name
+ON good_index(localized_name, market_hash_name);
+
+CREATE TABLE IF NOT EXISTS containers (
+    container_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    image_url TEXT,
+    comment TEXT,
+    game_created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    detail_loaded_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS container_items (
+    container_id INTEGER NOT NULL,
+    good_id INTEGER NOT NULL,
+    localized_name TEXT,
+    image_url TEXT,
+    rarity TEXT,
+    quality TEXT,
+    price NUMERIC(18, 4),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (container_id, good_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_container_items_container
+ON container_items(container_id, rarity);
 
 CREATE TABLE IF NOT EXISTS price_history_daily (
     market_hash_name TEXT NOT NULL,
@@ -70,4 +127,3 @@ CREATE TABLE IF NOT EXISTS recipe_evaluations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (recipe_id, request_hash, created_at)
 );
-

@@ -32,9 +32,9 @@ class TradeUpRulesEngine:
             if material.skin.rarity != rarity:
                 raise TradeUpRuleError("All materials must share the same rarity.")
             if material.stattrak != stattrak:
-                raise TradeUpRuleError("StatTrak and normal inputs cannot be mixed.")
-            if material.skin.is_souvenir:
-                raise TradeUpRuleError("Souvenir items cannot be used in trade-up contracts.")
+                raise TradeUpRuleError("StatTrak and normal/Souvenir inputs cannot be mixed.")
+            if material.stattrak and (material.skin.is_souvenir or not material.skin.stattrak_eligible):
+                raise TradeUpRuleError("This material cannot be used as a StatTrak input.")
             if material.skin.is_contraband:
                 raise TradeUpRuleError("Contraband items cannot be used in trade-up contracts.")
             if not material.skin.min_float <= material.float_value <= material.skin.max_float:
@@ -88,4 +88,3 @@ class TradeUpRulesEngine:
         if abs(probability_sum - 1.0) > 1e-6:
             raise TradeUpRuleError(f"Outcome probabilities sum to {probability_sum:.6f}.")
         return kind, outcomes
-

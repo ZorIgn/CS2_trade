@@ -1,255 +1,185 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CS Trade</title>
-    <link rel="stylesheet" href="/static/styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">CT</div>
-          <div>
-            <div class="brand-title">CS Trade</div>
-            <div class="brand-subtitle">Trade-up Quant Desk</div>
-          </div>
-        </div>
-        <nav class="nav-tabs" aria-label="主导航">
-          <button class="nav-tab active" data-view="recommend">
-            <span class="nav-icon">⌁</span>
-            <span>配方搜索</span>
-          </button>
-          <button class="nav-tab" data-view="evaluate">
-            <span class="nav-icon">◇</span>
-            <span>炉子评估</span>
-          </button>
-          <button class="nav-tab" data-view="data">
-            <span class="nav-icon">↻</span>
-            <span>数据同步</span>
-          </button>
-          <button class="nav-tab" data-view="monitor">
-            <span class="nav-icon">⌬</span>
-            <span>系统状态</span>
-          </button>
-        </nav>
-        <div class="sidebar-footer">
-          <div class="status-dot" id="apiStatusDot"></div>
-          <span id="apiStatusText">连接中</span>
-        </div>
-      </aside>
-
-      <main class="workspace">
-        <header class="topbar">
-          <div>
-            <h1 id="viewTitle">配方搜索</h1>
-            <p id="viewSubtitle">按预算、风险和流动性主动筛选可炼配方。</p>
-          </div>
-          <div class="topbar-actions">
-            <button class="icon-button" id="refreshSummaryBtn" title="刷新系统状态">↻</button>
-            <a class="ghost-link" href="/docs" target="_blank" rel="noreferrer">API Docs</a>
-          </div>
-        </header>
-
-        <section class="view active" id="view-recommend">
-          <div class="layout two-column">
-            <form class="panel compact-form" id="recommendForm">
-              <div class="panel-header">
-                <h2>搜索条件</h2>
-                <button type="submit" class="primary-button">运行推荐</button>
-              </div>
-              <div class="form-grid">
-                <label>
-                  <span>预算</span>
-                  <input name="budget" type="number" min="1" step="1" value="100" />
-                </label>
-                <label>
-                  <span>目标稀有度</span>
-                  <select name="target_rarity">
-                    <option value="restricted">受限</option>
-                    <option value="classified" selected>保密</option>
-                    <option value="covert">隐秘</option>
-                    <option value="extraordinary">刀/手套</option>
-                  </select>
-                </label>
-                <label>
-                  <span>风险等级</span>
-                  <select name="risk_level">
-                    <option value="conservative">保守</option>
-                    <option value="balanced" selected>均衡</option>
-                    <option value="aggressive">进攻</option>
-                  </select>
-                </label>
-                <label>
-                  <span>平台</span>
-                  <select name="platform">
-                    <option value="buff" selected>BUFF</option>
-                    <option value="yyyp">悠悠有品</option>
-                    <option value="steam">Steam</option>
-                    <option value="c5">C5</option>
-                    <option value="igxe">IGXE</option>
-                  </select>
-                </label>
-                <label>
-                  <span>最低 ROI</span>
-                  <input name="min_roi" type="number" step="0.01" value="0" />
-                </label>
-                <label>
-                  <span>最大亏损概率</span>
-                  <input name="max_loss_probability" type="number" min="0" max="1" step="0.05" value="1" />
-                </label>
-                <label>
-                  <span>最小流动性</span>
-                  <input name="min_liquidity" type="number" min="0" step="1" value="5" />
-                </label>
-                <label>
-                  <span>结果数量</span>
-                  <input name="limit" type="number" min="1" max="100" step="1" value="10" />
-                </label>
-              </div>
-              <div class="switch-row">
-                <label class="switch">
-                  <input name="allow_special" type="checkbox" />
-                  <span>允许刀/手套炼金</span>
-                </label>
-                <label class="switch">
-                  <input name="enable_float_targeting" type="checkbox" checked />
-                  <span>启用卡磨损</span>
-                </label>
-                <label class="switch">
-                  <input name="stattrak" type="checkbox" />
-                  <span>StatTrak</span>
-                </label>
-              </div>
-            </form>
-
-            <div class="panel result-panel">
-              <div class="panel-header">
-                <h2>推荐列表</h2>
-                <div class="muted" id="recommendCount">等待搜索</div>
-              </div>
-              <div class="recommend-list" id="recommendList"></div>
-            </div>
-          </div>
-
-          <div class="panel detail-panel" id="recipeDetail">
-            <div class="empty-state">选择一个推荐配方查看产物概率、T+7 预测和风险。</div>
-          </div>
-        </section>
-
-        <section class="view" id="view-evaluate">
-          <div class="layout two-column">
-            <form class="panel" id="evaluateForm">
-              <div class="panel-header">
-                <h2>自定义炉子</h2>
-                <button type="submit" class="primary-button">评估炉子</button>
-              </div>
-              <div class="form-grid">
-                <label>
-                  <span>风险等级</span>
-                  <select name="risk_level">
-                    <option value="conservative">保守</option>
-                    <option value="balanced" selected>均衡</option>
-                    <option value="aggressive">进攻</option>
-                  </select>
-                </label>
-                <label>
-                  <span>填充样例</span>
-                  <button type="button" class="secondary-button" id="fillSampleBtn">使用样例 10 件</button>
-                </label>
-              </div>
-              <div class="material-editor" id="materialEditor"></div>
-            </form>
-            <div class="panel detail-panel" id="evaluationResult">
-              <div class="empty-state">填入材料后查看静态 EV、T+7 EV 和风险。</div>
-            </div>
-          </div>
-        </section>
-
-        <section class="view" id="view-data">
-          <div class="layout two-column">
-            <form class="panel" id="credentialForm">
-              <div class="panel-header">
-                <h2>CSQAQ 凭证</h2>
-                <button type="submit" class="primary-button">测试连接</button>
-              </div>
-              <div class="form-grid">
-                <label>
-                  <span>API Key</span>
-                  <input name="api_key" type="password" autocomplete="off" placeholder="留空则使用本机配置" />
-                </label>
-                <label>
-                  <span>白名单 IP</span>
-                  <input name="whitelist_ip" type="text" placeholder="留空则使用本机配置" />
-                </label>
-                <label>
-                  <span>测试饰品</span>
-                  <input name="sample_market_hash_name" type="text" value="AK-47 | Redline (Field-Tested)" />
-                </label>
-              </div>
-              <div class="action-row">
-                <button type="button" class="secondary-button" id="bindIpBtn">绑定当前 IP</button>
-              </div>
-              <pre class="response-box" id="credentialResponse">等待测试</pre>
-            </form>
-
-            <form class="panel" id="syncForm">
-              <div class="panel-header">
-                <h2>同步任务</h2>
-                <button type="submit" class="primary-button">同步箱子</button>
-              </div>
-              <div class="form-grid">
-                <label>
-                  <span>箱子 ID</span>
-                  <input name="container_id" type="number" min="1" value="1" />
-                </label>
-                <label>
-                  <span>详情数量</span>
-                  <input name="detail_limit" type="number" min="1" value="80" />
-                </label>
-                <label>
-                  <span>平台</span>
-                  <select name="platform">
-                    <option value="buff" selected>BUFF</option>
-                    <option value="yyyp">悠悠有品</option>
-                    <option value="steam">Steam</option>
-                  </select>
-                </label>
-              </div>
-              <div class="action-row">
-                <button type="button" class="secondary-button" id="syncHistoryBtn">同步历史价格</button>
-              </div>
-              <pre class="response-box" id="syncResponse">等待同步</pre>
-            </form>
-          </div>
-        </section>
-
-        <section class="view" id="view-monitor">
-          <div class="metric-grid" id="metricGrid"></div>
-          <div class="panel">
-            <div class="panel-header">
-              <h2>可用饰品目录</h2>
-              <button class="secondary-button" id="reloadCatalogBtn">刷新目录</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>饰品</th>
-                    <th>收藏品</th>
-                    <th>稀有度</th>
-                    <th>Float 范围</th>
-                  </tr>
-                </thead>
-                <tbody id="catalogTable"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      </main>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CS Trade - 合成量化决策台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">CT</div>
+      <div>
+        <div class="brand-title">CS Trade</div>
+        <div class="brand-subtitle">合成量化决策台</div>
+      </div>
     </div>
-    <div class="toast" id="toast"></div>
-    <script src="/static/app.js"></script>
-  </body>
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-view="evaluate"><span class="nav-icon">E</span><span>合成评估</span></button>
+      <button class="nav-tab" data-view="report"><span class="nav-icon">R</span><span>研究报告</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="status-dot" id="apiStatusDot"></div>
+      <span id="apiStatusText">连接中</span>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div>
+        <h1 id="viewTitle">合成评估</h1>
+        <p id="viewSubtitle">输入或搜索材料，计算产物概率、T+7 期望和量化风险。</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="secondary-button" id="smokeTestBtn">流程自检</button>
+        <button class="secondary-button" id="refreshBtn">刷新</button>
+        <a class="ghost-link" href="/docs" target="_blank">API</a>
+      </div>
+    </header>
+
+    <section class="view active" id="view-evaluate">
+      <div class="core-ribbon">
+        <button class="core-card" data-focus-panel="materialPanel">
+          <span>01</span>
+          <strong>配方风险评估</strong>
+          <small>材料约束、精确磨损价格、T+7 EV 与下行风险。</small>
+        </button>
+        <button class="core-card" data-focus-panel="opportunityPanel">
+          <span>02</span>
+          <strong>正期望机会追踪</strong>
+          <small>按预算、流动性、成本缓冲扫描候选组合。</small>
+        </button>
+        <button class="core-card compact" data-focus-panel="evalResultPanel">
+          <span>R</span>
+          <strong>模型解释</strong>
+          <small>成功率、亏损概率、产物磨损与报价覆盖率。</small>
+        </button>
+      </div>
+      <div class="evaluate-grid">
+        <div class="panel material-panel" id="materialPanel">
+          <div class="panel-header">
+            <div>
+              <h2>01 配方风险评估</h2>
+              <p class="panel-kicker">搜索、锁定约束、复用价格缓存。</p>
+            </div>
+          </div>
+
+          <div class="contract-strip">
+            <select id="contractSelect">
+              <option value="10">普通 10 件</option>
+              <option value="5">隐秘 5 件 刀/手套</option>
+            </select>
+            <select id="riskSelect">
+              <option value="conservative">稳健</option>
+              <option value="balanced" selected>均衡</option>
+              <option value="aggressive">进攻</option>
+            </select>
+          </div>
+
+          <div class="eval-search-bar">
+            <input type="text" id="skinSearch" placeholder="搜索饰品名称，例如 AK、AWP、二西莫夫" autocomplete="off" />
+            <select id="defaultTypeSelect">
+              <option value="standard">普通/纪念品</option>
+              <option value="stattrak">暗金 StatTrak</option>
+            </select>
+            <button class="secondary-button" id="searchBtn">搜索</button>
+          </div>
+          <div class="filter-grid">
+            <select id="searchRarity"><option value="">全部稀有度</option></select>
+            <select id="searchCollection"><option value="">全部收藏品</option></select>
+          </div>
+
+          <div class="market-health" id="marketHealth"></div>
+          <div class="constraint-bar" id="constraintBar"></div>
+          <div class="eval-search-results" id="searchResults"></div>
+          <div class="eval-slots" id="slotArea"></div>
+
+          <div class="eval-cost-bar" id="costBar">
+            <span>总成本 <strong id="totalCostDisplay">¥0.00</strong></span>
+            <span>材料 <strong id="slotCountDisplay">0/10</strong></span>
+          </div>
+          <div class="panel-actions">
+            <button class="primary-button" id="evaluateBtn" disabled>还需 10 件</button>
+            <button class="secondary-button" id="clearSlotsBtn">清空</button>
+          </div>
+        </div>
+
+        <div class="panel opportunity-panel" id="opportunityPanel">
+          <div class="panel-header">
+            <div>
+              <h2>02 正期望机会追踪</h2>
+              <p class="panel-kicker">按当前多平台行情寻找候选正期望组合。</p>
+            </div>
+            <button class="primary-button" id="scanRecipesBtn">扫描机会</button>
+          </div>
+          <div class="opportunity-controls">
+            <label><span>预算上限</span><input type="number" id="scanBudget" value="2000" min="1" step="10" /></label>
+            <label><span>目标稀有度</span>
+              <select id="scanTargetRarity">
+                <option value="restricted">受限</option>
+                <option value="classified">保密</option>
+                <option value="covert" selected>隐秘</option>
+                <option value="extraordinary">刀/手套</option>
+              </select>
+            </label>
+            <label><span>材料磨损</span>
+              <select id="scanWear">
+                <option value="Factory New" selected>崭新出厂</option>
+                <option value="Minimal Wear">略有磨损</option>
+                <option value="Field-Tested">久经沙场</option>
+                <option value="Well-Worn">破损不堪</option>
+                <option value="Battle-Scarred">战痕累累</option>
+              </select>
+            </label>
+            <label><span>暗金状态</span>
+              <select id="scanType">
+                <option value="standard">普通/纪念品</option>
+                <option value="stattrak">暗金 StatTrak</option>
+              </select>
+            </label>
+            <label><span>成本缓冲 %</span><input type="number" id="scanCostBuffer" value="3" min="0" max="30" step="0.5" /></label>
+            <label><span>最低 ROI %</span><input type="number" id="scanMinRoi" value="0" min="-100" max="300" step="1" /></label>
+            <label><span>最低流动性</span><input type="number" id="scanMinLiquidity" value="0" min="0" step="1" /></label>
+          </div>
+          <div class="scan-brief">
+            <span>价格键：饰品 + 磨损 + 暗金/纪念品 + 平台</span>
+            <span>重复材料复用行情缓存</span>
+          </div>
+          <div id="recommendationResults" class="recommendation-results">
+            <div class="scan-empty">设置预算和约束后点击“扫描机会”。</div>
+          </div>
+        </div>
+
+        <div class="panel result-panel" id="evalResultPanel">
+          <div class="panel-header">
+            <div>
+              <h2>风险解释</h2>
+              <p class="panel-kicker">用成功率、亏损概率和磨损边界解释模型输出。</p>
+            </div>
+          </div>
+          <div class="empty-state" id="evalEmpty">
+            <p>添加材料后点击“开始评估”。</p>
+            <p class="empty-kicker">系统会结合产物概率、磨损公式、T+7 因子模型、VaR/CVaR 和流动性风险生成报告。</p>
+          </div>
+          <div id="flowSmokePanel"></div>
+          <div id="evalResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-report">
+      <div class="metric-grid" id="reportMetrics"></div>
+      <div class="panel"><div class="panel-header"><h2>训练与回测</h2></div><div id="reportBacktest"></div></div>
+      <div class="panel"><div class="panel-header"><h2>论文结果摘要</h2></div><div id="paperSummary"></div></div>
+      <div class="panel"><div class="panel-header"><h2>图表</h2></div><div class="report-charts" id="reportCharts"></div></div>
+      <div class="panel"><div class="panel-header"><h2>特征重要性</h2></div><div id="reportFeatureImportance"></div></div>
+      <div class="panel"><div class="panel-header"><h2>分组表现</h2></div><div id="reportGroups"></div></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
 </html>

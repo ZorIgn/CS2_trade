@@ -27,7 +27,13 @@ def main() -> None:
         horizon_days=args.horizon_days,
         min_rows=args.min_rows,
     )
-    print(summary)
+    print(f"model_path={summary.model_path}")
+    print(f"raw_history_rows={summary.raw_history_rows}")
+    print(f"raw_history_symbols={summary.raw_history_symbols}")
+    print(f"feature_rows={summary.feature_rows}")
+    print(f"feature_symbols={summary.feature_symbols}")
+    print(f"dropped_rows={summary.dropped_rows}")
+    print(f"train_window={summary.train_start} -> {summary.train_end}")
 
 
 if __name__ == "__main__":

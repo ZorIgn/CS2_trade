@@ -22,6 +22,16 @@ RARITY_ORDER = [
     Rarity.COVERT,
 ]
 
+RARITY_CN = {
+    Rarity.CONSUMER: "消费级",
+    Rarity.INDUSTRIAL: "工业级",
+    Rarity.MIL_SPEC: "军规级",
+    Rarity.RESTRICTED: "受限",
+    Rarity.CLASSIFIED: "保密",
+    Rarity.COVERT: "隐秘",
+    Rarity.EXTRAORDINARY: "非凡",
+}
+
 LOCALIZED_RARITY_MAP = {
     "消费级": Rarity.CONSUMER,
     "工业级": Rarity.INDUSTRIAL,
@@ -30,6 +40,14 @@ LOCALIZED_RARITY_MAP = {
     "保密": Rarity.CLASSIFIED,
     "隐秘": Rarity.COVERT,
     "非凡": Rarity.EXTRAORDINARY,
+    "违禁": Rarity.COVERT,
+    "Consumer Grade": Rarity.CONSUMER,
+    "Industrial Grade": Rarity.INDUSTRIAL,
+    "Mil-Spec Grade": Rarity.MIL_SPEC,
+    "Restricted": Rarity.RESTRICTED,
+    "Classified": Rarity.CLASSIFIED,
+    "Covert": Rarity.COVERT,
+    "Extraordinary": Rarity.EXTRAORDINARY,
 }
 
 
@@ -45,6 +63,14 @@ class Wear(str, Enum):
     WELL_WORN = "Well-Worn"
     BATTLE_SCARRED = "Battle-Scarred"
 
+
+WEAR_CN = {
+    Wear.FACTORY_NEW: "崭新出厂",
+    Wear.MINIMAL_WEAR: "略有磨损",
+    Wear.FIELD_TESTED: "久经沙场",
+    Wear.WELL_WORN: "破损不堪",
+    Wear.BATTLE_SCARRED: "战痕累累",
+}
 
 WEAR_THRESHOLDS = [
     (Wear.FACTORY_NEW, 0.00, 0.07),
@@ -103,4 +129,3 @@ def wear_from_float(value: float) -> Wear:
 def distance_to_wear_boundary(value: float) -> float:
     boundaries = [0.07, 0.15, 0.38, 0.45]
     return min(abs(value - boundary) for boundary in boundaries)
-

@@ -3,11 +3,15 @@ from __future__ import annotations
 import math
 import statistics
 from .models import MarketQuote, PredictionInterval, PriceHistory
+from app.ml.features import prediction_factor_metrics
 
 
 class T7Predictor:
     def predict(
-        self, quote: MarketQuote, history: PriceHistory | None = None
+        self,
+        quote: MarketQuote,
+        history: PriceHistory | None = None,
+        market_history: PriceHistory | None = None,
     ) -> PredictionInterval:
         raise NotImplementedError
 
@@ -20,7 +24,10 @@ class BaselineT7Predictor(T7Predictor):
         self.fallback_vol = fallback_vol
 
     def predict(
-        self, quote: MarketQuote, history: PriceHistory | None = None
+        self,
+        quote: MarketQuote,
+        history: PriceHistory | None = None,
+        market_history: PriceHistory | None = None,
     ) -> PredictionInterval:
         current = max(quote.sell_price, 0.01)
         prices = history.prices if history and history.prices else []
@@ -30,12 +37,20 @@ class BaselineT7Predictor(T7Predictor):
             spread_penalty = self._spread_penalty(quote)
             p50 = current * (1.0 - spread_penalty)
             band = self.fallback_vol * math.sqrt(self.horizon_days)
+            metrics = prediction_factor_metrics(
+                current_price=current,
+                predicted_price=p50,
+                history=history,
+                market_history=market_history,
+                horizon_days=self.horizon_days,
+            )
             return PredictionInterval(
                 p05=max(p50 * math.exp(-1.645 * band), 0.01),
                 p50=p50,
                 p95=p50 * math.exp(1.645 * band),
                 confidence=0.35,
                 model_name="baseline_fallback",
+                **metrics,
             )
 
         returns = [
@@ -51,12 +66,20 @@ class BaselineT7Predictor(T7Predictor):
         p50 = current * math.exp(drift * self.horizon_days)
         band = vol * math.sqrt(self.horizon_days)
         confidence = min(0.85, 0.45 + len(recent) / 100)
+        metrics = prediction_factor_metrics(
+            current_price=current,
+            predicted_price=p50,
+            history=history,
+            market_history=market_history,
+            horizon_days=self.horizon_days,
+        )
         return PredictionInterval(
             p05=max(p50 * math.exp(-1.645 * band), 0.01),
             p50=p50,
             p95=p50 * math.exp(1.645 * band),
             confidence=confidence,
             model_name="baseline_log_return",
+            **metrics,
         )
 
     @staticmethod
@@ -65,4 +88,3 @@ class BaselineT7Predictor(T7Predictor):
             return 0.0
         spread = max(quote.sell_price - quote.buy_price, 0.0) / quote.sell_price
         return min(spread * 0.25, 0.03)
-

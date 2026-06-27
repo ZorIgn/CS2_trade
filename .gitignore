@@ -14,3 +14,16 @@ postgres_data/
 *.sqlite
 models/
 data/cache/
+# Local runtime and generated research artifacts
+outputs/
+reports/
+github_project/
+artifacts-*.png
+app/storage/*.json
+app/storage/*.html
+app/storage/*.md
+app/storage/charts/
+.claude/
+.vscode/
+.impeccable.md
+api.txt

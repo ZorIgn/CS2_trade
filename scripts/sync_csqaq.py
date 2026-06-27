@@ -2,57 +2,78 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from dataclasses import replace
-from getpass import getpass
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import get_settings
+from app.integrations.csqaq import CSQAQClientError
 from app.services.csqaq_sync import CSQAQSyncService
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync CSQAQ data into the local SQLite cache.")
-    parser.add_argument("--api-key", default=None, help="CSQAQ ApiToken. Prefer --ask-api-key for local use.")
-    parser.add_argument("--ask-api-key", action="store_true", help="Prompt for CSQAQ ApiToken without echoing it.")
-    parser.add_argument("--whitelist-ip", default=None, help="IP shown or configured in CSQAQ whitelist.")
+    parser = argparse.ArgumentParser(
+        description="Sync CSQAQ data into the local SQLite cache using configured CSQAQ_API_TOKEN."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     containers = sub.add_parser("containers")
     containers.add_argument("--container-limit", type=int, default=5)
     containers.add_argument("--detail-limit", type=int, default=80)
     containers.add_argument("--platform", default=None)
+    containers.add_argument("--skip-bind", action="store_true")
 
     one = sub.add_parser("container")
     one.add_argument("container_id", type=int)
     one.add_argument("--detail-limit", type=int, default=None)
     one.add_argument("--platform", default=None)
+    one.add_argument("--skip-bind", action="store_true")
+
+    templates = sub.add_parser("templates")
+    templates.add_argument("--page-index", type=int, default=1)
+    templates.add_argument("--page-size", type=int, default=500)
+    templates.add_argument("--platform", default=None)
+    templates.add_argument("--skip-bind", action="store_true")
 
     histories = sub.add_parser("histories")
     histories.add_argument("--limit", type=int, default=50)
     histories.add_argument("--period", default="90")
     histories.add_argument("--platform", default=None)
+    histories.add_argument("--skip-bind", action="store_true")
+
+    prices = sub.add_parser("prices")
+    prices.add_argument("--limit", type=int, default=500)
+    prices.add_argument("--platform", default=None)
+    prices.add_argument("--skip-bind", action="store_true")
+
+    good_index = sub.add_parser("good-index")
+    good_index.add_argument("--skip-bind", action="store_true")
+
+    good_search = sub.add_parser("good-search")
+    good_search.add_argument("query")
+    good_search.add_argument("--page-index", type=int, default=1)
+    good_search.add_argument("--page-size", type=int, default=50)
+    good_search.add_argument("--skip-bind", action="store_true")
+
+    container_index = sub.add_parser("container-index")
+    container_index.add_argument("--skip-bind", action="store_true")
+
+    container_items = sub.add_parser("container-items")
+    container_items.add_argument("container_id", type=int)
+    container_items.add_argument("--skip-bind", action="store_true")
 
     sub.add_parser("bind-ip")
 
     args = parser.parse_args()
-    settings = get_settings()
-    api_key = getpass("CSQAQ ApiToken: ") if args.ask_api_key else args.api_key
-    if api_key or args.whitelist_ip:
-        settings = replace(
-            settings,
-            csqaq_api_token=api_key or settings.csqaq_api_token,
-            csqaq_whitelist_ip=args.whitelist_ip or settings.csqaq_whitelist_ip,
-        )
-    service = CSQAQSyncService(settings)
+    service = CSQAQSyncService(get_settings())
 
     if args.command == "containers":
         summary = await service.sync_containers(
             platform=args.platform,
             container_limit=args.container_limit,
             detail_limit=args.detail_limit,
+            bind_ip_first=not args.skip_bind,
         )
         print(summary)
     elif args.command == "container":
@@ -60,6 +81,15 @@ async def main() -> None:
             args.container_id,
             platform=args.platform,
             detail_limit=args.detail_limit,
+            bind_ip_first=not args.skip_bind,
+        )
+        print(summary)
+    elif args.command == "templates":
+        summary = await service.sync_goods_template(
+            page_index=args.page_index,
+            page_size=args.page_size,
+            platform=args.platform,
+            bind_ip_first=not args.skip_bind,
         )
         print(summary)
     elif args.command == "histories":
@@ -67,12 +97,42 @@ async def main() -> None:
             platform=args.platform,
             limit=args.limit,
             period=args.period,
+            bind_ip_first=not args.skip_bind,
         )
         print(f"history_rows={saved}")
+    elif args.command == "prices":
+        saved = await service.refresh_cached_prices(
+            platform=args.platform,
+            limit=args.limit,
+            bind_ip_first=not args.skip_bind,
+        )
+        print(f"quotes={saved}")
+    elif args.command == "good-index":
+        summary = await service.sync_good_index(bind_ip_first=not args.skip_bind)
+        print(summary)
+    elif args.command == "good-search":
+        saved = await service.search_good_index(
+            args.query,
+            page_index=args.page_index,
+            page_size=args.page_size,
+            bind_ip_first=not args.skip_bind,
+        )
+        print(f"good_index={saved}")
+    elif args.command == "container-index":
+        summary = await service.sync_container_index(bind_ip_first=not args.skip_bind)
+        print(summary)
+    elif args.command == "container-items":
+        summary = await service.sync_container_items(
+            args.container_id,
+            bind_ip_first=not args.skip_bind,
+        )
+        print(summary)
     elif args.command == "bind-ip":
-        data = await service.client.bind_local_ip()
-        print(data)
+        print(await service.bind_local_ip())
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except CSQAQClientError as exc:
+        raise SystemExit(f"CSQAQ error: {exc.message}") from exc

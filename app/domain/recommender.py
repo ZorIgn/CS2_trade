@@ -36,7 +36,14 @@ class RecommendationEngine:
         )
         candidates: list[RecipeEvaluation] = []
 
-        for collection in self.catalog.collections():
+        collections = (
+            [preferences.collection]
+            if preferences.collection
+            else self.catalog.collections()
+        )
+        for collection in collections:
+            if collection not in self.catalog.collections():
+                continue
             inputs = self.catalog.input_candidates(collection, input_rarity)
             outputs = self.catalog.output_candidates(
                 collection, input_rarity, kind, preferences.stattrak
@@ -44,35 +51,38 @@ class RecommendationEngine:
             if not inputs or not outputs:
                 continue
 
-            material = self._choose_material(inputs, quotes, preferences)
-            if material is None:
-                continue
-            materials = [material] * contract_size
-            total_cost = material.buy_price * contract_size
-            if total_cost > preferences.budget:
+            material_options = self._material_options(inputs, quotes, preferences)
+            if not material_options:
                 continue
 
-            recipe_quotes = self._quotes_for_outputs(outputs, quotes, material.stattrak)
-            if len(recipe_quotes) < len(outputs):
-                continue
-            evaluation = self.evaluator.evaluate(
-                recipe_id=f"{collection}:{input_rarity.value}:{contract_size}",
-                materials=materials,
-                quotes=recipe_quotes,
-                risk_level=preferences.risk_level,
-            )
-            if not self._passes_filters(evaluation, preferences):
-                continue
-            candidates.append(evaluation)
+            for material in material_options:
+                materials = [material] * contract_size
+                total_cost = material.buy_price * contract_size
+                if total_cost > preferences.budget:
+                    continue
+
+                recipe_quotes = self._quotes_for_outputs(outputs, quotes, material.stattrak)
+                evaluation = self.evaluator.evaluate(
+                    recipe_id=(
+                        f"{collection}:{input_rarity.value}:{contract_size}:"
+                        f"{material.skin.market_hash_base}"
+                    ),
+                    materials=materials,
+                    quotes=recipe_quotes,
+                    risk_level=preferences.risk_level,
+                )
+                if not self._passes_filters(evaluation, preferences):
+                    continue
+                candidates.append(evaluation)
 
         return sorted(candidates, key=lambda item: item.score, reverse=True)[: preferences.limit]
 
-    def _choose_material(
+    def _material_options(
         self,
         inputs: list[SkinTemplate],
         quotes: dict[str, MarketQuote],
         preferences: RecommendationPreferences,
-    ) -> Material | None:
+    ) -> list[Material]:
         material_options: list[Material] = []
         for skin in inputs:
             float_value = self._target_input_float(skin, preferences.enable_float_targeting)
@@ -91,9 +101,16 @@ class RecommendationEngine:
                     liquidity=quote.sell_num,
                 )
             )
-        if not material_options:
-            return None
-        return min(material_options, key=lambda material: material.buy_price)
+        material_options.sort(key=lambda material: material.buy_price)
+        deduped: list[Material] = []
+        seen_base: set[str] = set()
+        for material in material_options:
+            key = material.skin.localized_name or material.skin.market_hash_base
+            if key in seen_base:
+                continue
+            seen_base.add(key)
+            deduped.append(material)
+        return deduped[:4]
 
     @staticmethod
     def _target_input_float(skin: SkinTemplate, enable_float_targeting: bool) -> float:
